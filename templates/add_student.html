@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Add Student — SmartAttend{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-person-plus-fill me-2"></i>Add New Student</h5>
+      </div>
+      <div class="card-body">
+        <form method="POST">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Full Name *</label>
+            <input type="text" name="name" class="form-control" placeholder="e.g. Rahul Sharma" required/>
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-semibold">Roll Number *</label>
+              <input type="text" name="roll_no" class="form-control" placeholder="e.g. CSE2024001" required/>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-semibold">Branch *</label>
+              <select name="branch" class="form-select" required>
+                <option value="">Select Branch</option>
+                <option>CSE</option><option>IT</option><option>ECE</option>
+                <option>ME</option><option>CE</option><option>EE</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Year *</label>
+            <select name="year" class="form-select" required>
+              <option value="">Select Year</option>
+              <option value="1">1st Year</option><option value="2">2nd Year</option>
+              <option value="3">3rd Year</option><option value="4">4th Year</option>
+            </select>
+          </div>
+          <hr/>
+          <p class="text-muted small mb-2">Student Login Credentials (for student portal)</p>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Username *</label>
+            <input type="text" name="username" class="form-control" placeholder="e.g. rahul2024" required/>
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Password *</label>
+            <input type="password" name="password" class="form-control" placeholder="Min 6 characters" required/>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">
+              <i class="bi bi-qr-code me-1"></i> Add & Generate QR
+            </button>
+            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

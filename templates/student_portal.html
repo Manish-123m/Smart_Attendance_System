@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}My Attendance — SmartAttend{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold"><i class="bi bi-person-circle text-primary me-2"></i>My Attendance Portal</h3>
+  <p class="text-muted">
+    <strong>{{ student['name'] }}</strong> &bull;
+    Roll: {{ student['roll_no'] }} &bull;
+    {{ student['branch'] }} — Year {{ student['year'] }}
+  </p>
+</div>
+
+<!-- Subject-wise percentage cards -->
+<div class="row g-3 mb-4">
+  {% for s in subject_data %}
+  <div class="col-md-4">
+    <div class="card shadow-sm {% if s.warning %}border-danger{% else %}border-success{% endif %}">
+      <div class="card-body">
+        <h6 class="fw-bold">{{ s.subject }}</h6>
+        <div class="progress mb-2" style="height:12px;">
+          <div class="progress-bar {% if s.warning %}bg-danger{% else %}bg-success{% endif %}"
+               style="width:{{ s.percent }}%"></div>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span class="fw-bold fs-5">{{ s.percent }}%</span>
+          {% if s.warning %}
+            <span class="badge bg-danger">⚠️ Below 75%</span>
+          {% else %}
+            <span class="badge bg-success">✅ Good</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col">
+    <div class="alert alert-info">No attendance records found yet.</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Recent attendance log -->
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">
+    <i class="bi bi-clock-history me-1"></i> Recent Attendance Log
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr><th>Subject</th><th>Date</th><th>Time</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for r in recent %}
+          <tr>
+            <td>{{ r['subject'] }}</td>
+            <td>{{ r['date'] }}</td>
+            <td>{{ r['time'] }}</td>
+            <td>
+              <span class="badge {% if r['status']=='Present' %}bg-success{% else %}bg-danger{% endif %}">
+                {{ r['status'] }}
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-muted py-3">No records yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

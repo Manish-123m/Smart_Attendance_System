@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Scan QR — SmartAttend{% endblock %}
+
+{% block content %}
+<div class="row">
+  <!-- Left: Scanner -->
+  <div class="col-md-6">
+    <div class="card shadow">
+      <div class="card-header bg-dark text-white">
+        <h5 class="mb-0"><i class="bi bi-camera-fill me-2"></i>QR Scanner</h5>
+      </div>
+      <div class="card-body text-center">
+        <!-- Subject selector -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Select Subject *</label>
+          <div class="input-group">
+            <select id="subjectSelect" class="form-select">
+              {% for sub in subjects %}
+                <option value="{{ sub }}">{{ sub }}</option>
+              {% else %}
+                <option value="">No subjects yet</option>
+              {% endfor %}
+            </select>
+            <input type="text" id="newSubject" class="form-control" placeholder="Or type new subject"/>
+            <button class="btn btn-outline-secondary" onclick="useNewSubject()">Use</button>
+          </div>
+        </div>
+
+        <!-- Camera -->
+        <div style="position:relative; border-radius:12px; overflow:hidden; background:#000;">
+          <video id="video" style="width:100%; height:280px; object-fit:cover;" autoplay muted playsinline></video>
+          <canvas id="canvas" style="display:none;"></canvas>
+          <div id="scanOverlay" style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+            <div style="border:3px solid #00ff88;width:180px;height:180px;border-radius:12px;box-shadow:0 0 20px rgba(0,255,136,0.4);animation:pulse 2s infinite;"></div>
+          </div>
+        </div>
+
+        <div id="scanStatus" class="mt-3 text-muted small">📷 Point QR code at camera</div>
+
+        <div class="d-flex gap-2 mt-3 justify-content-center">
+          <button id="btnStart" class="btn btn-success" onclick="startCamera()">
+            <i class="bi bi-camera"></i> Start Camera
+          </button>
+          <button id="btnStop" class="btn btn-danger d-none" onclick="stopCamera()">
+            <i class="bi bi-stop-circle"></i> Stop
+          </button>
+        </div>
+
+        <!-- Manual input fallback -->
+        <div class="mt-3">
+          <p class="text-muted small mb-1">Manual Entry (fallback)</p>
+          <div class="input-group">
+            <input type="number" id="manualId" class="form-control" placeholder="Student ID"/>
+            <button class="btn btn-primary" onclick="markManual()">Mark</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Live list -->
+  <div class="col-md-6">
+    <div class="card shadow h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-list-check me-1"></i>Present Today</span>
+        <span id="presentCount" class="badge bg-success fs-6">0</span>
+      </div>
+      <div class="card-body p-0" style="max-height:450px;overflow-y:auto;">
+        <table class="table table-sm table-striped mb-0">
+          <thead class="table-light sticky-top">
+            <tr><th>Name</th><th>Roll No</th><th>Time</th></tr>
+          </thead>
+          <tbody id="liveTable">
+            <tr><td colspan="3" class="text-center text-muted py-3">No records yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999">
+  <div id="toastBox" class="toast align-items-center text-bg-success border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body" id="toastMsg">✅ Attendance marked!</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let videoStream = null;
+let scanning = false;
+let lastScanned = '';
+let lastScannedTime = 0;
+
+function getSubject() {
+  return document.getElementById('subjectSelect').value.trim();
+}
+
+function useNewSubject() {
+  const val = document.getElementById('newSubject').value.trim();
+  if (!val) return;
+  const sel = document.getElementById('subjectSelect');
+  let opt = new Option(val, val, true, true);
+  sel.add(opt);
+  document.getElementById('newSubject').value = '';
+}
+
+async function startCamera() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    document.getElementById('video').srcObject = videoStream;
+    document.getElementById('btnStart').classList.add('d-none');
+    document.getElementById('btnStop').classList.remove('d-none');
+    scanning = true;
+    document.getElementById('scanStatus').textContent = '🟢 Camera active — show QR code';
+    requestAnimationFrame(scanFrame);
+  } catch(e) {
+    document.getElementById('scanStatus').textContent = '❌ Camera error: ' + e.message;
+  }
+}
+
+function stopCamera() {
+  scanning = false;
+  if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+  document.getElementById('video').srcObject = null;
+  document.getElementById('btnStart').classList.remove('d-none');
+  document.getElementById('btnStop').classList.add('d-none');
+  document.getElementById('scanStatus').textContent = '📷 Camera stopped.';
+}
+
+function scanFrame() {
+  if (!scanning) return;
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  if (video.readyState === video.HAVE_ENOUGH_DATA) {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height);
+    if (code) {
+      const now = Date.now();
+      if (code.data !== lastScanned || now - lastScannedTime > 3000) {
+        lastScanned = code.data;
+        lastScannedTime = now;
+        markAttendance(code.data);
+      }
+    }
+  }
+  requestAnimationFrame(scanFrame);
+}
+
+async function markAttendance(studentId) {
+  const subject = getSubject();
+  if (!subject) { showToast('⚠️ Please select a subject first!', 'warning'); return; }
+  const res = await fetch('/attendance/mark', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ student_id: studentId, subject: subject })
+  });
+  const data = await res.json();
+  if (data.status === 'success') {
+    showToast(`✅ ${data.student_name} (${data.roll_no}) marked Present!`, 'success');
+  } else if (data.status === 'already_marked') {
+    showToast(`ℹ️ Already marked today.`, 'info');
+  } else {
+    showToast(`❌ ${data.message || 'Error'}`, 'danger');
+  }
+  refreshList();
+}
+
+async function markManual() {
+  const id = document.getElementById('manualId').value.trim();
+  if (!id) return;
+  await markAttendance(id);
+  document.getElementById('manualId').value = '';
+}
+
+async function refreshList() {
+  const subject = getSubject();
+  if (!subject) return;
+  const res = await fetch(`/attendance/live_list?subject=${encodeURIComponent(subject)}`);
+  const data = await res.json();
+  document.getElementById('presentCount').textContent = data.count;
+  const tbody = document.getElementById('liveTable');
+  if (data.records.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">No records yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.records.map(r =>
+    `<tr><td><strong>${r.name}</strong></td><td>${r.roll_no}</td><td>${r.time}</td></tr>`
+  ).join('');
+}
+
+function showToast(msg, type='success') {
+  const box = document.getElementById('toastBox');
+  box.className = `toast align-items-center text-bg-${type} border-0`;
+  document.getElementById('toastMsg').textContent = msg;
+  new bootstrap.Toast(box, {delay:3000}).show();
+}
+
+// Auto-refresh list every 10s
+setInterval(refreshList, 10000);
+document.getElementById('subjectSelect').addEventListener('change', refreshList);
+</script>
+{% endblock %}
